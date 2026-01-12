@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>My Device Tracker</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+</head>
+<body style="background: #000; color: #0f0; font-family: monospace; padding: 20px; text-align: center;">
+    <h2>📲 My Device Data Sender</h2>
+    <p>यह पेज सिर्फ <strong>आपके अपने डिवाइस</strong> का डेटा भेजेगा।</p>
+    <div id="status">स्थिति: लोड हो रहा है...</div>
+    <div id="data"></div>
+
+    <!-- Firebase SDKs -->
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
+
+    <script>
+        // 🔥 यहाँ आपकी Firebase कॉन्फ़िग डालें
+        const firebaseConfig = {
+            apiKey: "AIzaSyDs8lWaNVHibSX21VISh5ac8vo1SPsWZdI",
+            authDomain: "location-87e01.firebaseapp.com",
+            databaseURL: "https://location-87e01-default-rtdb.firebaseio.com",
+            projectId: "location-87e01",
+            // storageBucket और appId यहाँ नहीं हैं, लेकिन चलेगा
+        };
+
+        // Firebase इनिशियलाइज़ करें
+        firebase.initializeApp(firebaseConfig);
+        const database = firebase.database();
+
+        // अपने डिवाइस के लिए एक ID बनाएँ
+        const deviceId = "MY_PERSONAL_DEVICE_" + Math.random().toString(36).substr(2, 9);
+
+        // डेटा कलेक्ट और सेंड करने की फंक्शन
+        function collectAndSendData() {
+            const dataToSend = {
+                timestamp: new Date().toLocaleString('hi-IN'),
+                userAgent: navigator.userAgent,
+                platform: navigator.platform
+            };
+
+            // 1. बैटरी डेटा
+            if (navigator.getBattery) {
+                navigator.getBattery().then(function(battery) {
+                    dataToSend.battery = {
+                        level: Math.round(battery.level * 100) + "%",
+                        charging: battery.charging ? "चार्जिंग" : "नहीं"
+                    };
+                    // 2. लोकेशन डेटा
+                    getLocationAndSend(dataToSend);
+                });
+            } else {
+                getLocationAndSend(dataToSend);
+            }
+        }
+
+        function getLocationAndSend(dataObj) {
+            if (navigator.geolocation) {
+                navigator.geolocation.getCurrentPosition(
+                    function(position) {
+                        dataObj.location = {
+                            lat: position.coords.latitude,
+                            lng: position.coords.longitude,
+                            accuracy: position.coords.accuracy + " मीटर"
+                        };
+                        sendToFirebase(dataObj);
+                    },
+                    function(error) {
+                        dataObj.location = { error: "लोकेशन की अनुमति नहीं मिली" };
+                        sendToFirebase(dataObj);
+                    }
+                );
+            } else {
+                dataObj.location = { error: "ब्राउज़र लोकेशन सपोर्ट नहीं करता" };
+                sendToFirebase(dataObj);
+            }
+        }
+
+        function sendToFirebase(data) {
+            // Firebase में डेटा सेव करें
+            database.ref('devices/' + deviceId).set(data)
+                .then(() => {
+                    document.getElementById('status').innerHTML = 
+                        '<span style="color:#4CAF50">✅ डेटा सफलतापूर्वक सेव हो गया!</span>';
+                    document.getElementById('data').innerHTML = 
+                        '<h3>भेजा गया डेटा:</h3>' + 
+                        '<pre style="text-align: left; background: #111; padding: 15px; border-radius: 5px;">' + 
+                        JSON.stringify(data, null, 2) + '</pre>';
+                })
+                .catch((error) => {
+                    document.getElementById('status').innerHTML = 
+                        '<span style="color:#f44336">❌ Firebase त्रुटि: ' + error.message + '</span>';
+                });
+        }
+
+        // पेज लोड होते ही डेटा कलेक्ट करें
+        window.onload = collectAndSendData;
+
+        // हर 30 सेकंड में अपडेट (आप बदल सकते हैं)
+        setInterval(collectAndSendData, 30000);
+    </script>
+</body>
+</html>
